@@ -23,6 +23,7 @@ A dynamically generated activity graph to show your GitHub activities of last 31
   - [Prerequisites](#prerequisites)
   - [Deploy](#deploy)
   - [Set the GitHub token](#set-the-github-token)
+  - [Set the day-rollover timezone (optional)](#set-the-day-rollover-timezone-optional)
   - [Point a custom domain (optional)](#point-a-custom-domain-optional)
   - [Updating the deployment](#updating-the-deployment)
 - [Contributing](#contributing)
@@ -98,6 +99,7 @@ Customize the appearance of your Activity Graph however you want with URL params
 |      `to`      |                             date where the graph will end                              |              format `YYYY-MM-DD`               |
 |     `grid`     |                                       show grid                                        |           boolean (default: `true`)            |
 |    `ghosts`    | number of prior windows to overlay as faded grey "ghost" lines behind the current line |     number (0 - 6 inclusive, default: `0`)     |
+|   `timezone`   |        IANA zone the graph's day boundary rolls in, e.g. `America/Los_Angeles`         |            string (default: `UTC`)             |
 
 ⚠ **For `custom_title` please make sure that you are using %20 for spaces**
 
@@ -128,6 +130,19 @@ Add `&ghosts=N` to overlay the previous `N` contribution windows as faded grey "
 - Ghost data shares the Y-axis scale, so a busy prior window can flatten a quiet current one.
 - X-axis labels reflect the current window only; ghosts are unlabeled.
 - GitHub only serves contributions for about the last year, so ghost windows reaching further back are skipped — fewer lines than requested may appear for long windows.
+
+### Day rollover timezone (`timezone=...`)
+
+By default the last day of the graph rolls over at UTC midnight — which is 4pm on the US West Coast. Add `&timezone=<IANA zone>` to anchor the window to local midnight in that zone instead:
+
+```md
+[![chicks-net's github activity graph](https://activity-graph-hftzl.ondigitalocean.app/graph?username=chicks-net&theme=github-compact&ghosts=2&timezone=America/Los_Angeles)](https://github.com/fini-net/github-readme-activity-graph)
+```
+
+- Accepts any IANA zone name (`Europe/Berlin`, `Asia/Tokyo`, …); names the tz database doesn't recognize fall back to UTC.
+- GitHub dates each contribution by its creator's clock — the offset stored in commit timestamps, and UTC for contributions created through the API. With `timezone` set, buckets dated after "today" in that zone are dropped, so the new day appears only after local midnight instead of at UTC midnight.
+- Works with any `days` value, custom `from`/`to` ranges, and ghost windows (ghosts shift by whole calendar days in the same zone).
+- Self-hosters can set a `TIMEZONE` env var as the instance-wide default; the URL param still wins. On DigitalOcean, add it in the dashboard (App → Settings → Environment Variables) rather than re-applying `.do/app.yaml`, which blanks the `TOKEN` secret unless it is re-passed with `--set-env TOKEN=...`.
 
 ## Deploy on your own Replit instance
 
@@ -254,6 +269,10 @@ doctl apps update "$APP_ID" --spec .do/app.yaml \
 Or via the App Platform dashboard: **Settings → App-Level Environment Variables → Add → `TOKEN` = `<your-pat>`, type Secret**.
 
 After the redeploy, `GET https://activity-graph-<random>.ondigitalocean.app/graph?username=<your-name>&theme=github-compact` returns a real contribution-graph SVG.
+
+### Set the day-rollover timezone (optional)
+
+The optional `TIMEZONE` env var is the instance-wide default for the [`&timezone=` param](#day-rollover-timezone-timezone) (e.g. `America/Los_Angeles`), so every graph the instance serves rolls its day at local midnight. Add it next to `TOKEN` via the dashboard (**Settings → App-Level Environment Variables**), or pass it along on the next `--set-env` re-apply. Individual URLs can still override it with `&timezone=`, and unset/invalid values mean UTC.
 
 ### Point a custom domain (optional)
 

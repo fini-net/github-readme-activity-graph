@@ -117,6 +117,14 @@ export let fakeQueryString = [
         username: 'githubusername',
         ghosts: 'not-a-number',
     },
+    {
+        username: 'githubusername',
+        timezone: 'America/Los_Angeles',
+    },
+    {
+        username: 'githubusername',
+        timezone: 'Mars/Olympus_Mons',
+    },
 ];
 
 export let fakeQueryStringRes = [
@@ -140,6 +148,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -161,6 +170,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -182,6 +192,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -203,6 +214,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -224,6 +236,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -245,6 +258,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -266,6 +280,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -287,6 +302,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -309,6 +325,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -330,6 +347,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -351,6 +369,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -372,6 +391,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -393,6 +413,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -414,6 +435,7 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
     },
     {
         username: 'githubusername',
@@ -435,6 +457,51 @@ export let fakeQueryStringRes = [
         from: '',
         to: '',
         grid: true,
+        timezone: 'UTC',
+    },
+    {
+        username: 'githubusername',
+        radius: 0,
+        height: 420,
+        colors: {
+            areaColor: '9e4c98',
+            bgColor: 'ffcfe9',
+            borderColor: 'ffffff',
+            color: '9e4c98',
+            titleColor: '9e4c98',
+            lineColor: '9e4c98',
+            pointColor: '403d3d',
+        },
+        hide_title: false,
+        area: false,
+        days: 31,
+        ghosts: 0,
+        from: '',
+        to: '',
+        grid: true,
+        timezone: 'America/Los_Angeles',
+    },
+    {
+        username: 'githubusername',
+        radius: 0,
+        height: 420,
+        colors: {
+            areaColor: '9e4c98',
+            bgColor: 'ffcfe9',
+            borderColor: 'ffffff',
+            color: '9e4c98',
+            titleColor: '9e4c98',
+            lineColor: '9e4c98',
+            pointColor: '403d3d',
+        },
+        hide_title: false,
+        area: false,
+        days: 31,
+        ghosts: 0,
+        from: '',
+        to: '',
+        grid: true,
+        timezone: 'UTC',
     },
 ];
 

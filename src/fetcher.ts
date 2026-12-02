@@ -1,6 +1,7 @@
 import axios, { AxiosResponse } from 'axios';
 import * as dotenv from 'dotenv';
 import moment from 'moment';
+import 'moment-timezone';
 import {
     Query,
     UserDetails,
@@ -80,7 +81,8 @@ export class Fetcher {
     }
 
     // Flatten one window's calendar weeks into a day list, converting each
-    // date to the day-of-month string used for the graph's X labels.
+    // date to the day-of-month string used for the graph's X labels. The raw
+    // YYYY-MM-DD bucket date is kept alongside for the premature-day trim.
     private flattenWeeks(collection: ContributionsCollection): ContributionDay[] {
         const days: ContributionDay[] = [];
         collection.contributionCalendar.weeks.forEach((week: Week) =>
@@ -88,6 +90,7 @@ export class Fetcher {
                 days.push({
                     contributionCount: contributionDay.contributionCount,
                     date: moment(contributionDay.date, moment.ISO_8601).date().toString(),
+                    isoDate: contributionDay.date,
                 });
             }),
         );
@@ -99,34 +102,51 @@ export class Fetcher {
         customFromDate?: string,
         customToDate?: string,
         ghosts = 0,
+        timezone = 'UTC',
     ): Promise<UserDetails | string> {
         let from = '',
-            to = '';
+            to = '',
+            todayIso = '';
+        // Zone-aware anchors used to shift ghost windows by whole calendar
+        // days. A plain moment would subtract fixed 24h blocks, which drifts
+        // an hour off local midnight across DST transitions.
+        let fromAnchor: moment.Moment, toAnchor: moment.Moment;
         if (customFromDate && customToDate) {
             from = moment(customFromDate).utc().toISOString(true);
             to = moment(customToDate).utc().toISOString(true);
+            fromAnchor = moment(from).tz(timezone);
+            toAnchor = moment(to).tz(timezone);
         } else {
-            const now = moment();
-            from = moment(now).subtract(days, 'days').utc().toISOString();
-            // also include the next day in case our server is behind in time with respect to GitHub
-            to = moment(now).add(1, 'days').utc().toISOString();
+            // Anchor the window to local midnight in the requested zone so
+            // the day rolls over at local midnight instead of UTC midnight
+            // (chicks-net/chicks-projects#161). `to` reaches one day past
+            // the end of today as clock-skew buffer, in case our server is
+            // behind in time with respect to GitHub; buckets dated after
+            // today are trimmed once the data is back.
+            const startOfToday = moment().tz(timezone).startOf('day');
+            todayIso = startOfToday.format('YYYY-MM-DD');
+            fromAnchor = startOfToday.clone().subtract(days - 1, 'days');
+            toAnchor = startOfToday.clone().add(2, 'days');
+            from = fromAnchor.clone().utc().toISOString();
+            to = toAnchor.clone().utc().toISOString();
         }
 
         // Ghost windows trail the current one: each is the current range
         // shifted back by its own length, so a 31-day graph with ghosts=2
         // shows this window plus the two 31-day windows before it,
         // index-aligned on the X-axis.
-        const windowLength = moment(to).diff(moment(from), 'days');
+        const windowLength = Math.round(moment(to).diff(moment(from), 'days', true));
         const windows: ContributionWindow[] = [{ from, to }];
         for (let i = 1; i <= ghosts; i++) {
-            const ghostFrom = moment(from).subtract(i * windowLength, 'days');
+            const ghostFrom = fromAnchor.clone().subtract(i * windowLength, 'days');
             // GitHub only serves contributions for about the last year;
             // windows reaching further back are skipped, so fewer ghost
             // lines than requested may appear for long windows.
             if (ghostFrom.isBefore(moment().subtract(1, 'year'))) break;
             windows.push({
-                from: ghostFrom.utc().toISOString(),
-                to: moment(to)
+                from: ghostFrom.clone().utc().toISOString(),
+                to: toAnchor
+                    .clone()
                     .subtract(i * windowLength, 'days')
                     .utc()
                     .toISOString(),
@@ -154,13 +174,22 @@ export class Fetcher {
                         name: user.name,
                     };
 
-                    // Current window: if the last entry is 0, the day hasn't
-                    // really started (or the user hasn't contributed today),
-                    // so drop it and trim to the requested day count.
-                    // Custom ranges are used exactly as returned.
+                    // Current window: GitHub dates each contribution by its
+                    // creator's clock — the offset stored in commit
+                    // timestamps, the browser zone for web actions, and UTC
+                    // for API-created contributions
+                    // (chicks-net/chicks-projects#161). Buckets can
+                    // therefore be dated after "today" in the requested
+                    // zone before local midnight (an API bot already working
+                    // in the next UTC day, or the clock-skew buffer day).
+                    // Drop them so the day rolls over at local midnight,
+                    // then trim to the requested day count. Custom ranges
+                    // are used exactly as returned.
                     const currentDays = this.flattenWeeks(user['c0']);
                     if (!(customFromDate && customToDate)) {
-                        if (currentDays[currentDays.length - 1].contributionCount === 0) {
+                        while (currentDays.length > 0) {
+                            const last = currentDays[currentDays.length - 1];
+                            if (last.isoDate === undefined || last.isoDate <= todayIso) break;
                             currentDays.pop();
                         }
                         const extra = currentDays.length - days;
