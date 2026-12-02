@@ -20,6 +20,7 @@ export class Handlers {
                 queryOptions.from,
                 queryOptions.to,
                 queryOptions.ghosts,
+                queryOptions.timezone,
             );
 
             const { finalGraph, header } = await utils.buildGraph(fetchCalendarData);
@@ -39,8 +40,13 @@ export class Handlers {
             const utils = new Utilities(req.query);
 
             const fetcher = new Fetcher(utils.username);
+            const options = utils.queryOptions();
             const fetchCalendarData: UserDetails | string = await fetcher.fetchContributions(
-                utils.queryOptions().days,
+                options.days,
+                undefined,
+                undefined,
+                0,
+                options.timezone,
             );
 
             if (typeof fetchCalendarData === 'object') {

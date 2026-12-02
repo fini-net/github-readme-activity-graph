@@ -1,4 +1,5 @@
 import moment from 'moment';
+import 'moment-timezone';
 import { Response } from 'express';
 import { Card } from './GraphCards';
 import { invalidUserSvg } from './svgs';
@@ -83,14 +84,33 @@ export class Utilities {
         return Math.min(Math.max(g, 0), 6);
     }
 
-    private validateDate(date?: string): boolean {
+    private validateDate(date?: string): date is string {
         const format = 'YYYY-MM-DD';
         return moment(date, format, true).isValid();
     }
 
-    private stringDateToUTC(date?: string): string {
-        const format = 'YYYY-MM-DD';
-        return moment(date, format, true).utc().toISOString();
+    // IANA zone names only (e.g. America/Los_Angeles); anything the tz
+    // database doesn't recognize falls back rather than throwing at render
+    // time.
+    private validateTimezone(timezone?: string): string | undefined {
+        return typeof timezone === 'string' && moment.tz.zone(timezone) ? timezone : undefined;
+    }
+
+    // The URL param wins, then the TIMEZONE env var (an instance-wide
+    // default for self-hosters), then UTC — which preserves the original
+    // day-rollover behavior.
+    private resolveTimezone(): string {
+        return (
+            this.validateTimezone(this.queryString.timezone) ??
+            this.validateTimezone(process.env.TIMEZONE) ??
+            'UTC'
+        );
+    }
+
+    // Midnight of the given calendar date in the configured zone,
+    // expressed as a UTC instant.
+    private stringDateToUTC(date: string, timezone: string): string {
+        return moment.tz(date, 'YYYY-MM-DD', timezone).startOf('day').utc().toISOString();
     }
 
     private validateFromIsLessThanTwo(from: string, to: string): boolean {
@@ -107,12 +127,10 @@ export class Utilities {
     }
 
     private calculateNumberOfDaysFromDate(from: string, to: string): number {
-        // Parse the ISO string dates into Moment objects
-        const fromDate = moment(from);
-        const toDate = moment(to);
-
-        // Compare the dates using the isBefore method
-        return toDate.diff(fromDate, 'days');
+        // Parse the ISO string dates into Moment objects. Rounding the true
+        // difference keeps the count exact across DST transitions, where the
+        // instants are an hour off a whole number of days.
+        return Math.round(moment(to).diff(moment(from), 'days', true));
     }
 
     public queryOptions() {
@@ -123,14 +141,17 @@ export class Utilities {
 
         // Custom options for user
         const colors = this.getColors();
+        const timezone = this.resolveTimezone();
         let from = '',
             to = '',
             days = 31;
-        const isFromValid = this.validateDate(this.queryString.from);
-        const isToValid = this.validateDate(this.queryString.to);
+        const rawFrom = this.queryString.from;
+        const rawTo = this.queryString.to;
+        const isFromValid = this.validateDate(rawFrom);
+        const isToValid = this.validateDate(rawTo);
         if (isFromValid && isToValid) {
-            from = this.stringDateToUTC(this.queryString.from);
-            to = this.stringDateToUTC(this.queryString.to);
+            from = this.stringDateToUTC(rawFrom, timezone);
+            to = this.stringDateToUTC(rawTo, timezone);
             if (!this.validateFromIsLessThanTwo(from, to)) {
                 from = '';
                 to = '';
@@ -154,6 +175,7 @@ export class Utilities {
             days: isFromValid && isToValid ? days : this.validateDays(this.queryString.days),
             ghosts: this.validateGhosts(this.queryString.ghosts),
             grid: this.queryString.grid === 'false' ? false : true,
+            timezone,
             from,
             to,
         };

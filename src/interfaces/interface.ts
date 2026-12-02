@@ -30,6 +30,9 @@ export class QueryOption {
     height: number;
     days: number;
     ghosts: number;
+    // IANA zone name (e.g. America/Los_Angeles) the day window is anchored
+    // to; UTC when unset.
+    timezone: string;
 }
 
 export class ParsedQs {
@@ -53,6 +56,7 @@ export class ParsedQs {
     to?: string;
     grid?: string;
     ghosts?: string;
+    timezone?: string;
 }
 
 export class GraphArgs {
@@ -76,6 +80,10 @@ export class UserDetails {
 export class ContributionDay {
     contributionCount: number;
     date: string;
+    // The raw YYYY-MM-DD bucket date from GitHub's contribution calendar,
+    // before it is shortened to a day-of-month label. Optional because
+    // hand-built test fixtures may omit it.
+    isoDate?: string;
 }
 
 export class Week {

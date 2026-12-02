@@ -5,6 +5,12 @@ import { fakeQueryString, fakeQueryStringRes, options, themes } from './fakeInpu
 import { Handlers } from '../src/handlers';
 import { createGraph } from '../src/createChart';
 
+// TIMEZONE is the instance-wide fallback for the &timezone= param, so pin
+// it away to keep the option-parsing expectations deterministic (the
+// resolution tests below set and restore it).
+const ORIGINAL_TIMEZONE_ENV = process.env.TIMEZONE;
+delete process.env.TIMEZONE;
+
 describe('Utilities Test', () => {
     const handlers = new Handlers();
     it('Query Options', () => {
@@ -14,6 +20,68 @@ describe('Utilities Test', () => {
                 return utils.queryOptions();
             }),
         ).toEqual(fakeQueryStringRes);
+    });
+
+    describe('Timezone resolution', () => {
+        afterEach(() => {
+            if (ORIGINAL_TIMEZONE_ENV === undefined) {
+                delete process.env.TIMEZONE;
+            } else {
+                process.env.TIMEZONE = ORIGINAL_TIMEZONE_ENV;
+            }
+        });
+
+        it('accepts a valid IANA zone name', () => {
+            const utils = new Utilities({
+                username: 'githubusername',
+                timezone: 'America/Los_Angeles',
+            } as any);
+            expect(utils.queryOptions().timezone).toBe('America/Los_Angeles');
+        });
+
+        it('falls back to UTC for a name the tz database does not know', () => {
+            const utils = new Utilities({
+                username: 'githubusername',
+                timezone: 'Mars/Olympus_Mons',
+            } as any);
+            expect(utils.queryOptions().timezone).toBe('UTC');
+        });
+
+        it('defaults to the TIMEZONE env var when the param is absent', () => {
+            process.env.TIMEZONE = 'America/Los_Angeles';
+            const utils = new Utilities({ username: 'githubusername' } as any);
+            expect(utils.queryOptions().timezone).toBe('America/Los_Angeles');
+        });
+
+        it('falls back to UTC when the env var itself is invalid', () => {
+            process.env.TIMEZONE = 'not a zone';
+            const utils = new Utilities({ username: 'githubusername' } as any);
+            expect(utils.queryOptions().timezone).toBe('UTC');
+        });
+
+        it('lets the param override the TIMEZONE env var', () => {
+            process.env.TIMEZONE = 'America/New_York';
+            const utils = new Utilities({
+                username: 'githubusername',
+                timezone: 'America/Los_Angeles',
+            } as any);
+            expect(utils.queryOptions().timezone).toBe('America/Los_Angeles');
+        });
+
+        it('anchors custom from/to to midnight in the zone (DST-aware)', () => {
+            const utils = new Utilities({
+                username: 'githubusername',
+                from: '2026-11-01',
+                to: '2026-11-30',
+                timezone: 'America/Los_Angeles',
+            } as any);
+            const { from, to, days } = utils.queryOptions();
+            // 2026-11-01 is still PDT (UTC-7); by 2026-11-30 the fall-back
+            // has happened, so midnight is UTC-8.
+            expect(from).toBe('2026-11-01T07:00:00.000Z');
+            expect(to).toBe('2026-11-30T08:00:00.000Z');
+            expect(days).toBe(29);
+        });
     });
 
     // Testing express routes
